@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Synergy Quest</title>
+    <style>
+        :root {
+            --bg:      #0d0d1a;
+            --card:    #1a1a2e;
+            --border:  #2a2a4a;
+            --gold:    #f5c518;
+            --red:     #ef5350;
+            --green:   #66bb6a;
+            --blue:    #42a5f5;
+            --orange:  #ffa726;
+            --purple:  #ab47bc;
+            --sub:     #8080a0;
+            --text:    #e0e0e0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 14px 12px 40px;
+            overflow-x: hidden;
+        }
+
+        h1 { color: var(--gold); font-size: 1.4rem; letter-spacing: 3px; margin-bottom: 2px; }
+        .subtitle { color: var(--sub); font-size: 0.72rem; margin-bottom: 14px; }
+
+        /* ── Bandeau mode ── */
+        .mode-banner {
+            width: 100%; max-width: 420px;
+            border-radius: 8px;
+            padding: 7px 14px;
+            font-size: 0.82rem;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 10px;
+            transition: background 0.3s, color 0.3s;
+        }
+        .mode-banner.challenge { background: rgba(239,83,80,0.15); border: 1px solid var(--red);    color: var(--red); }
+        .mode-banner.farm      { background: rgba(102,187,106,0.15); border: 1px solid var(--green); color: var(--green); }
+
+        /* ── Top row ── */
+        .top-row {
+            width: 100%; max-width: 420px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            gap: 8px;
+        }
+        .badge {
+            background: var(--gold); color: #000;
+            font-weight: bold; font-size: 0.82rem;
+            padding: 4px 12px; border-radius: 20px;
+            white-space: nowrap;
+        }
+        .badge.points-badge {
+            background: var(--purple); color: #fff;
+            animation: pulse-badge 1s ease-in-out infinite;
+        }
+        @keyframes pulse-badge {
+            0%, 100% { transform: scale(1); }
+            50%       { transform: scale(1.08); }
+        }
+        .dmg-display { font-size: 0.82rem; color: var(--sub); }
+
+        /* ── Carte monstre ── */
+        .monster-card {
+            width: 100%; max-width: 420px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px 16px 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 12px;
+            position: relative;
+        }
+
+        .wave-tag {
+            font-size: 0.7rem; color: var(--sub);
+            text-transform: uppercase; letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+        .monster-name { font-size: 1.1rem; font-weight: bold; margin-bottom: 10px; }
+
+        .hp-track {
+            width: 100%; height: 22px;
+            background: #1a1a1a;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+            margin-bottom: 4px;
+            border: 1px solid #333;
+        }
+        .hp-fill {
+            position: absolute; left: 0; top: 0; height: 100%;
+            background: linear-gradient(90deg, #b71c1c, var(--red));
+            border-radius: 10px;
+            transition: width 0.08s linear;
+        }
+        .regen-fill {
+            position: absolute; right: 0; top: 0; height: 100%;
+            background: rgba(102,187,106,0.35);
+            border-radius: 0 10px 10px 0;
+            transition: width 0.08s linear;
+            pointer-events: none;
+        }
+        .hp-label {
+            width: 100%;
+            display: flex; justify-content: space-between;
+            font-size: 0.74rem; color: var(--sub);
+            margin-bottom: 4px;
+        }
+        .regen-label {
+            font-size: 0.74rem;
+            color: var(--green);
+            margin-bottom: 14px;
+            font-weight: bold;
+        }
+
+        .combat-status {
+            font-size: 0.78rem;
+            margin-bottom: 8px;
+            padding: 3px 10px;
+            border-radius: 12px;
+        }
+        .combat-status.idle    { color: var(--sub);    background: rgba(128,128,160,0.1); }
+        .combat-status.fighting{ color: var(--orange); background: rgba(255,167,38,0.12); }
+        .combat-status.defeat  { color: var(--red);    background: rgba(239,83,80,0.15);  }
+
+        /* Zone clic */
+        .click-zone {
+            width: 170px; height: 170px;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.03);
+            border: 2px solid var(--border);
+            transition: transform 0.07s, background 0.1s;
+            touch-action: manipulation;
+            user-select: none;
+            position: relative;
+        }
+        .click-zone:active { transform: scale(0.91); background: rgba(255,255,255,0.08); }
+        .click-zone.shaking { animation: shake 0.25s ease; }
+        .click-zone.defeated {
+            border-color: var(--red);
+            background: rgba(239,83,80,0.08);
+            cursor: not-allowed;
+        }
+        @keyframes shake {
+            0%,100% { transform: translateX(0); }
+            20%      { transform: translateX(-6px); }
+            40%      { transform: translateX(6px); }
+            60%      { transform: translateX(-4px); }
+            80%      { transform: translateX(4px); }
+        }
+        .monster-emoji {
+            font-size: 4.8rem;
+            pointer-events: none;
+            transition: filter 0.08s;
+        }
+        .click-zone.hit .monster-emoji { filter: brightness(4) saturate(0.1); }
+        .click-zone.defeated .monster-emoji { filter: grayscale(1) opacity(0.5); }
+        .click-hint { font-size: 0.7rem; color: var(--sub); margin-top: 10px; }
+
+        /* ── Combo Furie ── */
+        .combo-display {
+            margin-top: 8px;
+            font-size: 0.88rem;
+            font-weight: bold;
+            color: var(--orange);
+            text-align: center;
+            letter-spacing: 1px;
+        }
+        .combo-display.pulse {
+            animation: combo-pop 0.25s ease;
+        }
+        @keyframes combo-pop {
+            0%   { transform: scale(1.35); }
+            100% { transform: scale(1); }
+        }
+        .combo-bar {
+            display: flex; gap: 3px; margin-top: 4px; justify-content: center;
+        }
+        .combo-pip {
+            width: 14px; height: 6px; border-radius: 3px;
+            background: rgba(255,167,38,0.2);
+            border: 1px solid rgba(255,167,38,0.3);
+            transition: background 0.15s;
+        }
+        .combo-pip.active { background: var(--orange); border-color: var(--orange); }
+
+        /* ── Bouton retenter ── */
+        .retry-btn {
+            width: 100%; max-width: 420px;
+            padding: 12px;
+            border-radius: 10px;
+            border: 2px solid var(--orange);
+            background: rgba(255,167,38,0.1);
+            color: var(--orange);
+            font-size: 0.92rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 12px;
+            transition: background 0.2s;
+            display: none;
+        }
+        .retry-btn:hover { background: rgba(255,167,38,0.22); }
+
+        /* ── Stats card ── */
+        .stats-card {
+            width: 100%; max-width: 420px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+        }
+        .stats-card h3 {
+            font-size: 0.75rem; color: var(--sub);
+            text-transform: uppercase; letter-spacing: 1px;
+            margin-bottom: 2px;
+        }
+        .points-available {
+            font-size: 0.82rem;
+            font-weight: bold;
+            color: var(--purple);
+            margin-bottom: 10px;
+        }
+        .points-available.none { color: var(--sub); font-weight: normal; }
+
+        .stat-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .stat-row:last-of-type { border-bottom: none; }
+
+        .stat-icon { font-size: 1.1rem; width: 26px; text-align: center; flex-shrink: 0; }
+        .stat-info { flex: 1; min-width: 0; }
+        .stat-name { font-size: 0.85rem; font-weight: bold; }
+        .stat-effect { font-size: 0.72rem; color: var(--sub); }
+        .stat-pts {
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: var(--text);
+            width: 28px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        .stat-plus {
+            width: 30px; height: 30px;
+            border-radius: 8px;
+            border: 1px solid var(--purple);
+            background: rgba(171,71,188,0.1);
+            color: var(--purple);
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s;
+            flex-shrink: 0;
+        }
+        .stat-plus:hover:not(:disabled) { background: rgba(171,71,188,0.28); }
+        .stat-plus:disabled { opacity: 0.2; cursor: default; }
+
+        .gold-line {
+            margin-top: 10px;
+            font-size: 0.8rem;
+            color: var(--gold);
+            text-align: right;
+        }
+
+        /* ── Log ── */
+        .log-card {
+            width: 100%; max-width: 420px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px 12px;
+            height: 110px;
+            overflow-y: auto;
+            font-size: 0.77rem;
+            color: var(--sub);
+        }
+        .log-card div { margin-bottom: 3px; line-height: 1.4; }
+        .log-card .win    { color: var(--green); font-weight: bold; }
+        .log-card .lose   { color: var(--red);   font-weight: bold; }
+        .log-card .levelup{ color: var(--purple); font-weight: bold; }
+        .log-card .info   { color: var(--blue); }
+
+        /* ── Floaty dmg ── */
+        .floaty {
+            position: fixed;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 999;
+            animation: floatUp 0.85s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0%   { opacity: 1; transform: translateY(0) scale(1); }
+            15%  { transform: translateY(-8px) scale(1.25); }
+            100% { opacity: 0; transform: translateY(-75px) scale(0.8); }
+        }
+
+        /* ── Toast ── */
+        .toast {
+            position: fixed;
+            top: 48%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.85);
+            padding: 16px 32px;
+            border-radius: 14px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s, transform 0.18s;
+            text-align: center;
+        }
+        .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        .toast.win    { background: var(--green);  color: #000; }
+        .toast.lose   { background: var(--red);    color: #fff; }
+        .toast.levelup{ background: var(--purple); color: #fff; }
+    </style>
+</head>
+<body>
+
+<h1>⚔ SYNERGY QUEST</h1>
+<p class="subtitle">Prototype · Système de Dualité</p>
+
+<!-- Mode actuel -->
+<div class="mode-banner challenge" id="modeBanner">
+    ⚔️ MODE DÉFI — Vague <span id="bannerWave">1</span>
+</div>
+
+<!-- Niveau + dmg + points -->
+<div class="top-row">
+    <div class="badge" id="lvlBadge">Niv. <span id="lvlNum">1</span></div>
+    <div class="dmg-display">⚔️ <span id="sDmg">50</span> dmg/clic</div>
+    <div class="badge points-badge" id="pointsBadge" style="display:none">🌟 <span id="sPoints">0</span> pts</div>
+</div>
+
+<!-- Monstre -->
+<div class="monster-card" id="monsterCard">
+    <div class="wave-tag">Vague <span id="waveNum">1</span> · Regen : <span id="regenRate">10</span> HP/s</div>
+    <div class="monster-name" id="mName">Slime des Marais</div>
+
+    <div class="hp-track">
+        <div class="hp-fill"    id="hpFill"    style="width:100%"></div>
+        <div class="regen-fill" id="regenFill" style="width:0%"></div>
+    </div>
+    <div class="hp-label">
+        <span id="hpText">500 / 500 HP</span>
+        <span id="regenTick" style="color:var(--green)"></span>
+    </div>
+    <div class="regen-label" id="regenLabel" style="visibility:hidden">
+        ♻️ Régénération active
+    </div>
+
+    <div class="combat-status idle" id="combatStatus">
+        💤 Clique pour commencer le combat
+    </div>
+
+    <div class="click-zone" id="clickZone" onclick="handleClick(event)">
+        <span class="monster-emoji" id="mEmoji">🟢</span>
+    </div>
+    <div class="click-hint" id="clickHint">Clique pour infliger des dégâts</div>
+
+    <!-- Combo Furie (caché si furie = 0) -->
+    <div id="comboDisplay" style="display:none">
+        <div class="combo-display" id="comboText">🔥 COMBO x0</div>
+        <div class="combo-bar" id="comboBar"></div>
+    </div>
+</div>
+
+<!-- Bouton retenter -->
+<button class="retry-btn" id="retryBtn" onclick="retryChallenge()">
+    ⚔️ Retenter la Vague <span id="retryWaveLabel">2</span>
+</button>
+
+<!-- Stats -->
+<div class="stats-card">
+    <h3>📊 Stats de combat</h3>
+    <div class="points-available none" id="pointsAvail">Gagne des niveaux pour obtenir des points</div>
+
+    <div class="stat-row">
+        <div class="stat-icon">⚔️</div>
+        <div class="stat-info">
+            <div class="stat-name">Force</div>
+            <div class="stat-effect" id="fxForce">+15 dmg/clic par point</div>
+        </div>
+        <div class="stat-pts" id="ptsForce">0</div>
+        <button class="stat-plus" id="btnForce" onclick="addStat('force')" disabled>+</button>
+    </div>
+
+    <div class="stat-row">
+        <div class="stat-icon">⚡</div>
+        <div class="stat-info">
+            <div class="stat-name">Agilité</div>
+            <div class="stat-effect" id="fxAgilite">+3% chance de critique par point</div>
+        </div>
+        <div class="stat-pts" id="ptsAgilite">0</div>
+        <button class="stat-plus" id="btnAgilite" onclick="addStat('agilite')" disabled>+</button>
+    </div>
+
+    <div class="stat-row">
+        <div class="stat-icon">🛡️</div>
+        <div class="stat-info">
+            <div class="stat-name">Résistance</div>
+            <div class="stat-effect" id="fxResist">-4% regen ennemie par point</div>
+        </div>
+        <div class="stat-pts" id="ptsResist">0</div>
+        <button class="stat-plus" id="btnResist" onclick="addStat('resist')" disabled>+</button>
+    </div>
+
+    <div class="stat-row">
+        <div class="stat-icon">🍀</div>
+        <div class="stat-info">
+            <div class="stat-name">Chance</div>
+            <div class="stat-effect" id="fxChance">+20% or par kill par point</div>
+        </div>
+        <div class="stat-pts" id="ptsChance">0</div>
+        <button class="stat-plus" id="btnChance" onclick="addStat('chance')" disabled>+</button>
+    </div>
+
+    <div class="stat-row">
+        <div class="stat-icon">⚡</div>
+        <div class="stat-info">
+            <div class="stat-name">Fulgurance</div>
+            <div class="stat-effect" id="fxFulgurance">Auto-attaque passive toutes les 3s</div>
+        </div>
+        <div class="stat-pts" id="ptsFulgurance">0</div>
+        <button class="stat-plus" id="btnFulgurance" onclick="addStat('fulgurance')" disabled>+</button>
+    </div>
+
+    <div class="stat-row">
+        <div class="stat-icon">🔥</div>
+        <div class="stat-info">
+            <div class="stat-name">Furie</div>
+            <div class="stat-effect" id="fxFurie">+5% dmg par stack de combo (max 10)</div>
+        </div>
+        <div class="stat-pts" id="ptsFurie">0</div>
+        <button class="stat-plus" id="btnFurie" onclick="addStat('furie')" disabled>+</button>
+    </div>
+
+    <div class="gold-line">🪙 Or : <span id="sGold">0</span></div>
+</div>
+
+<!-- Log -->
+<div class="log-card" id="log">
+    <div>⚔️ Un <b>Slime des Marais</b> bloque le chemin…</div>
+    <div>⏳ Le combat démarre automatiquement dans 1s !</div>
+    <div>♻️ Si ses PV remontent à 100% → défaite !</div>
+    <div class="info">🌟 Bats des vagues pour monter de niveau et répartir tes stats !</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────
+// MONSTRES
+// ─────────────────────────────────────────────
+const MONSTERS = [
+    { name:'Slime des Marais',    emoji:'🟢' },
+    { name:'Gobelin Enragé',      emoji:'👺' },
+    { name:'Squelette Guerrier',  emoji:'💀' },
+    { name:'Loup des Ténèbres',   emoji:'🐺' },
+    { name:'Troll de Pierre',     emoji:'🗿' },
+    { name:'Araignée Géante',     emoji:'🕷️' },
+    { name:'Ogre du Marécage',    emoji:'👹' },
+    { name:'Drake Sauvage',       emoji:'🐲' },
+    { name:'Chimère Maudite',     emoji:'🦁' },
+    { name:'Démon Gardien',       emoji:'😈' },
+];
+
+// ─────────────────────────────────────────────
+// STATS
+// ─────────────────────────────────────────────
+const STATS = {
+    force:      0,   // +15 dmg/clic par point
+    agilite:    0,   // +3% crit par point (×2 dégâts)
+    resist:     0,   // -4% regen ennemie par point (max 75%)
+    chance:     0,   // +20% or/kill par point
+    fulgurance: 0,   // auto-attaque : intervalle = 3/pts secondes
+    furie:      0,   // +5% dmg par stack de combo (max 10 stacks, reset si pause 1.5s)
+};
+
+// ─────────────────────────────────────────────
+// ÉTAT
+// ─────────────────────────────────────────────
+const G = {
+    level:         1,
+    challengeWave: 1,
+    currentWave:   1,
+    mode:          'challenge',
+
+    mHp:        0,
+    mMaxHp:     0,
+    combatStarted: false,
+    defeated:   false,
+
+    gold:        0,
+    statPoints:  0,
+
+    combo:         0,    // stacks de Furie actuels
+    lastClickTime: 0,    // timestamp du dernier clic (ms)
+    lastAutoTime:  0,    // timestamp de la dernière auto-attaque (ms)
+
+    totalClicks: 0,
+    totalKills:  0,
+};
+
+// ─────────────────────────────────────────────
+// FORMULES
+// ─────────────────────────────────────────────
+function waveMaxHp(wave) { return 500 * wave; }
+function waveRegen(wave) { return Math.round(wave * 10 + wave * wave * 0.3); }
+
+// Regen effective après Résistance (cap 75%)
+function waveRegenEffective(wave) {
+    const reduction = Math.min(STATS.resist * 0.04, 0.75);
+    return waveRegen(wave) * (1 - reduction);
+}
+
+// Dégâts calculés (Force + crit Agilité + Furie combo)
+function calcDmg() {
+    const base = 50 + STATS.force * 15;
+    const critChance = Math.min(STATS.agilite * 0.03, 0.75);
+    const isCrit = Math.random() < critChance;
+    const furyBonus = 1 + (G.combo * STATS.furie * 0.05); // +5% par stack par point
+    return { dmg: Math.round((isCrit ? base * 2 : base) * furyBonus), crit: isCrit };
+}
+
+// Or par kill (Chance bonus)
+function goldFromKill(wave) {
+    return Math.floor(wave * 15 * (1 + STATS.chance * 0.20));
+}
+
+// Dégâts affichés (base sans crit pour le header)
+function displayDmg() { return 50 + STATS.force * 15; }
+
+function monsterOf(wave) {
+    const base  = MONSTERS[(wave - 1) % MONSTERS.length];
+    const tier  = Math.floor((wave - 1) / MONSTERS.length);
+    const prefix = tier > 0 ? ['Ancien', 'Maudit', 'Corrompu', 'Abyssal', 'Éternel'][Math.min(tier - 1, 4)] + ' ' : '';
+    return { name: prefix + base.name, emoji: base.emoji };
+}
+
+// ─────────────────────────────────────────────
+// STATS — ALLOCATION
+// ─────────────────────────────────────────────
+function addStat(key) {
+    if (G.statPoints <= 0) return;
+    G.statPoints--;
+    STATS[key]++;
+    updateStatsUI();
+    updateStatButtons();
+    // Mettre à jour le dmg affiché
+    document.getElementById('sDmg').textContent = displayDmg();
+    // Mettre à jour le taux de regen affiché
+    document.getElementById('regenRate').textContent =
+        Math.round(waveRegenEffective(G.currentWave));
+
+    const labels = { force: 'Force', agilite: 'Agilité', resist: 'Résistance', chance: 'Chance' };
+    log(`<span class="levelup">🌟 +1 ${labels[key]} → ${STATS[key]} point(s)</span>`);
+}
+
+function updateStatsUI() {
+    document.getElementById('ptsForce').textContent      = STATS.force;
+    document.getElementById('ptsAgilite').textContent    = STATS.agilite;
+    document.getElementById('ptsResist').textContent     = STATS.resist;
+    document.getElementById('ptsChance').textContent     = STATS.chance;
+    document.getElementById('ptsFulgurance').textContent = STATS.fulgurance;
+    document.getElementById('ptsFurie').textContent      = STATS.furie;
+
+    // Effets dynamiques
+    document.getElementById('fxForce').textContent =
+        `→ ${displayDmg()} dmg/clic au total`;
+    document.getElementById('fxAgilite').textContent =
+        `→ ${Math.min(STATS.agilite * 3, 75)}% chance critique`;
+    document.getElementById('fxResist').textContent =
+        `→ -${Math.min(STATS.resist * 4, 75)}% regen ennemie`;
+    document.getElementById('fxChance').textContent =
+        `→ +${STATS.chance * 20}% or par kill`;
+
+    if (STATS.fulgurance > 0) {
+        const interval = (3 / STATS.fulgurance).toFixed(1);
+        document.getElementById('fxFulgurance').textContent =
+            `→ auto-attaque toutes les ${interval}s`;
+    } else {
+        document.getElementById('fxFulgurance').textContent =
+            `Auto-attaque passive toutes les 3s`;
+    }
+    if (STATS.furie > 0) {
+        const maxBonus = STATS.furie * 5 * 10;
+        document.getElementById('fxFurie').textContent =
+            `→ +${STATS.furie * 5}% par stack, max +${maxBonus}% (10 stacks)`;
+    } else {
+        document.getElementById('fxFurie').textContent =
+            `+5% dmg par stack de combo (max 10, reset si pause)`;
+    }
+
+    // Rebuild combo pips si furie a changé
+    updateComboPips();
+
+    // Badge de points
+    const badge = document.getElementById('pointsBadge');
+    const avail = document.getElementById('pointsAvail');
+    if (G.statPoints > 0) {
+        document.getElementById('sPoints').textContent = G.statPoints;
+        badge.style.display = 'inline-block';
+        avail.textContent   = `🌟 ${G.statPoints} point(s) à répartir !`;
+        avail.className     = 'points-available';
+    } else {
+        badge.style.display = 'none';
+        avail.textContent   = G.level > 1
+            ? 'Tous les points ont été répartis'
+            : 'Gagne des niveaux pour obtenir des points';
+        avail.className = 'points-available none';
+    }
+}
+
+function updateStatButtons() {
+    const hasPts = G.statPoints > 0;
+    document.getElementById('btnForce').disabled      = !hasPts;
+    document.getElementById('btnAgilite').disabled    = !hasPts;
+    document.getElementById('btnResist').disabled     = !hasPts;
+    document.getElementById('btnChance').disabled     = !hasPts;
+    document.getElementById('btnFulgurance').disabled = !hasPts;
+    document.getElementById('btnFurie').disabled      = !hasPts;
+}
+
+// ─────────────────────────────────────────────
+// COMBO UI
+// ─────────────────────────────────────────────
+function updateComboPips() {
+    const bar = document.getElementById('comboBar');
+    bar.innerHTML = '';
+    for (let i = 0; i < 10; i++) {
+        const pip = document.createElement('div');
+        pip.className = 'combo-pip' + (i < G.combo ? ' active' : '');
+        bar.appendChild(pip);
+    }
+}
+
+function updateComboUI() {
+    const display = document.getElementById('comboDisplay');
+    if (STATS.furie === 0) { display.style.display = 'none'; return; }
+    display.style.display = 'block';
+
+    const bonus = Math.round(G.combo * STATS.furie * 5);
+    const textEl = document.getElementById('comboText');
+    textEl.textContent = G.combo > 0
+        ? `🔥 COMBO x${G.combo}  (+${bonus}% dmg)`
+        : `🔥 COMBO —`;
+
+    // Animation pop sur nouveau stack
+    textEl.classList.remove('pulse');
+    void textEl.offsetWidth;
+    textEl.classList.add('pulse');
+
+    updateComboPips();
+}
+
+// ─────────────────────────────────────────────
+// SPAWN
+// ─────────────────────────────────────────────
+function spawnMonster(wave) {
+    G.currentWave    = wave;
+    G.mMaxHp         = waveMaxHp(wave);
+    G.mHp            = G.mMaxHp;
+    G.combatStarted  = false;
+    G.defeated       = false;
+    G.combo          = 0;
+    G.lastAutoTime   = 0;
+
+    const m = monsterOf(wave);
+    document.getElementById('waveNum').textContent   = wave;
+    document.getElementById('mName').textContent     = m.name;
+    document.getElementById('mEmoji').textContent    = m.emoji;
+    document.getElementById('regenRate').textContent = Math.round(waveRegenEffective(wave));
+
+    const zone = document.getElementById('clickZone');
+    zone.classList.remove('hit', 'shaking', 'defeated');
+
+    document.getElementById('regenLabel').style.visibility = 'hidden';
+    document.getElementById('regenFill').style.width       = '0%';
+    document.getElementById('regenTick').textContent       = '';
+
+    setCombatStatus('incoming');
+    updateHpUI();
+    updateModeUI();
+
+    // Auto-démarrage du combat après un court délai
+    setTimeout(startCombat, 900);
+}
+
+function startCombat() {
+    if (G.defeated) return;
+    G.combatStarted = true;
+    G.lastAutoTime  = 0;
+    setCombatStatus('fighting');
+    document.getElementById('regenLabel').style.visibility = 'visible';
+}
+
+// ─────────────────────────────────────────────
+// CLIC
+// ─────────────────────────────────────────────
+function handleClick(e) {
+    if (G.defeated) return;
+
+    G.totalClicks++;
+
+    // Furie : mise à jour du combo avant calcul des dégâts
+    if (STATS.furie > 0) {
+        const now = Date.now();
+        G.combo = (now - G.lastClickTime < 1500)
+            ? Math.min(G.combo + 1, 10)
+            : 1;
+        G.lastClickTime = now;
+        updateComboUI();
+    }
+
+    const { dmg, crit } = calcDmg();
+    G.mHp = Math.max(0, G.mHp - dmg);
+
+    showFloaty(dmg, e.clientX, e.clientY, crit);
+    hitAnim();
+    updateHpUI();
+
+    if (G.mHp <= 0) onVictory();
+}
+
+// ─────────────────────────────────────────────
+// VICTOIRE / DÉFAITE
+// ─────────────────────────────────────────────
+function onVictory() {
+    G.totalKills++;
+    const earned = goldFromKill(G.currentWave);
+    G.gold += earned;
+
+    const m = monsterOf(G.currentWave);
+    log(`<span class="win">✅ ${m.emoji} ${m.name} vaincu ! +${earned}🪙</span>`);
+
+    if (G.mode === 'challenge') {
+        const oldLevel = G.level;
+        G.level         = G.currentWave + 1;
+        G.challengeWave = G.currentWave + 1;
+        document.getElementById('lvlNum').textContent = G.level;
+
+        // Points de stats : 3 par niveau gagné
+        const levelsGained = G.level - oldLevel;
+        const pts = levelsGained * 3;
+        G.statPoints += pts;
+
+        log(`<span class="levelup">⭐ NIVEAU ${G.level} ! +${pts} points de stats à répartir !</span>`);
+        showToast(`⭐ Niv. ${G.level} ! +${pts} pts`, 'levelup');
+
+        updateStatsUI();
+        updateStatButtons();
+        updateGoldUI();
+        setTimeout(() => spawnMonster(G.challengeWave), 700);
+    } else {
+        log(`<span class="info">💰 Farm continu — même vague</span>`);
+        showToast(`💰 +${earned} or !`, 'win');
+        updateGoldUI();
+        setTimeout(() => spawnMonster(G.currentWave), 500);
+    }
+}
+
+function onDefeat() {
+    if (G.defeated) return;
+    G.defeated = true;
+
+    const m = monsterOf(G.currentWave);
+    G.combatStarted = false;
+
+    document.getElementById('clickZone').classList.add('shaking');
+    setTimeout(() => {
+        document.getElementById('clickZone').classList.remove('shaking');
+        document.getElementById('clickZone').classList.add('defeated');
+    }, 260);
+
+    setCombatStatus('defeat');
+    log(`<span class="lose">💀 DÉFAITE — ${m.emoji} ${m.name} a récupéré tous ses PV !</span>`);
+    showToast('💀 Défaite !', 'lose');
+
+    const farmWave = Math.max(1, G.currentWave - 1);
+    G.mode = 'farm';
+    log(`<span class="info">🌾 Retour à la vague ${farmWave} pour farmer…</span>`);
+
+    document.getElementById('retryWaveLabel').textContent = G.challengeWave;
+    document.getElementById('retryBtn').style.display = 'block';
+
+    setTimeout(() => spawnMonster(farmWave), 900);
+}
+
+// ─────────────────────────────────────────────
+// RETRY
+// ─────────────────────────────────────────────
+function retryChallenge() {
+    G.mode = 'challenge';
+    document.getElementById('retryBtn').style.display = 'none';
+    log(`<span class="info">⚔️ Tentative sur la vague ${G.challengeWave} !</span>`);
+    spawnMonster(G.challengeWave);
+}
+
+// ─────────────────────────────────────────────
+// UI
+// ─────────────────────────────────────────────
+function updateHpUI() {
+    const pct = G.mHp / G.mMaxHp * 100;
+    document.getElementById('hpFill').style.width = pct + '%';
+    document.getElementById('hpText').textContent =
+        fmt(Math.ceil(G.mHp)) + ' / ' + fmt(G.mMaxHp) + ' HP';
+}
+
+function updateModeUI() {
+    const banner = document.getElementById('modeBanner');
+    if (G.mode === 'challenge') {
+        banner.className = 'mode-banner challenge';
+        banner.innerHTML = `⚔️ MODE DÉFI — Vague <span id="bannerWave">${G.challengeWave}</span>`;
+    } else {
+        banner.className = 'mode-banner farm';
+        banner.innerHTML = `🌾 MODE FARM — Vague <span id="bannerWave">${G.currentWave}</span> (défi : ${G.challengeWave})`;
+    }
+}
+
+function updateGoldUI() {
+    document.getElementById('sGold').textContent = fmt(G.gold);
+}
+
+function setCombatStatus(state) {
+    const el = document.getElementById('combatStatus');
+    if (state === 'incoming') {
+        el.className   = 'combat-status idle';
+        el.textContent = '⏳ Combat imminent…';
+    } else if (state === 'fighting') {
+        el.className   = 'combat-status fighting';
+        el.textContent = '⚔️ Combat en cours — ne laisse pas ses PV remonter !';
+    } else if (state === 'defeat') {
+        el.className   = 'combat-status defeat';
+        el.textContent = '💀 Défaite — ses PV ont atteint 100%';
+    }
+}
+
+function hitAnim() {
+    const zone = document.getElementById('clickZone');
+    zone.classList.remove('hit');
+    void zone.offsetWidth;
+    zone.classList.add('hit');
+    setTimeout(() => zone.classList.remove('hit'), 110);
+}
+
+function showAutoFloaty(dmg) {
+    const zone = document.getElementById('clickZone');
+    const rect = zone.getBoundingClientRect();
+    const el = document.createElement('div');
+    el.className  = 'floaty';
+    el.textContent = '⚡ -' + dmg;
+    el.style.color    = '#42a5f5';
+    el.style.fontSize = '1.05rem';
+    el.style.left = (rect.left + rect.width  / 2 - 20) + 'px';
+    el.style.top  = (rect.top  + rect.height / 2 - 10) + 'px';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 900);
+}
+
+function showFloaty(dmg, x, y, isCrit) {
+    const el = document.createElement('div');
+    el.className  = 'floaty';
+    el.textContent = (isCrit ? '💥 CRIT! -' : '-') + dmg;
+    el.style.color    = isCrit ? '#f5c518' : '#ff5252';
+    el.style.fontSize = isCrit ? '1.6rem' : '1.35rem';
+    el.style.left = (x - 16) + 'px';
+    el.style.top  = (y - 8)  + 'px';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 900);
+}
+
+function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className   = 'toast ' + type + ' show';
+    setTimeout(() => t.className = 'toast ' + type, 1400);
+}
+
+function log(html) {
+    const el  = document.getElementById('log');
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    el.appendChild(div);
+    while (el.children.length > 80) el.removeChild(el.firstChild);
+    el.scrollTop = el.scrollHeight;
+}
+
+function fmt(n) {
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+    return Math.round(n);
+}
+
+// ─────────────────────────────────────────────
+// BOUCLE REGEN
+// ─────────────────────────────────────────────
+let lastTime = null;
+
+function gameLoop(ts) {
+    if (lastTime === null) { lastTime = ts; }
+    const dt = (ts - lastTime) / 1000;
+    lastTime = ts;
+
+    if (G.combatStarted && !G.defeated) {
+
+        // ── Regen monstre ──
+        if (G.mHp < G.mMaxHp) {
+            const regen = waveRegenEffective(G.currentWave);
+            G.mHp = Math.min(G.mMaxHp, G.mHp + regen * dt);
+
+            const emptyPct = (1 - G.mHp / G.mMaxHp) * 100;
+            document.getElementById('regenFill').style.width = emptyPct + '%';
+            document.getElementById('regenTick').textContent = '+' + Math.round(regen) + '/s';
+
+            updateHpUI();
+
+            if (G.mHp >= G.mMaxHp) {
+                G.mHp = G.mMaxHp;
+                updateHpUI();
+                onDefeat();
+            }
+        }
+
+        // ── Fulgurance : auto-attaque passive ──
+        if (STATS.fulgurance > 0 && G.mHp > 0 && !G.defeated) {
+            const autoInterval = (3 / STATS.fulgurance) * 1000; // ms
+            if (G.lastAutoTime === 0) G.lastAutoTime = ts;
+            if (ts - G.lastAutoTime >= autoInterval) {
+                G.lastAutoTime = ts;
+                const autoDmg = displayDmg();
+                G.mHp = Math.max(0, G.mHp - autoDmg);
+                showAutoFloaty(autoDmg);
+                updateHpUI();
+                if (G.mHp <= 0) onVictory();
+            }
+        }
+    }
+
+    // ── Furie : decay du combo si inactif ──
+    if (STATS.furie > 0 && G.combo > 0 && Date.now() - G.lastClickTime > 1500) {
+        G.combo = 0;
+        updateComboUI();
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+spawnMonster(1);
+updateGoldUI();
+updateStatsUI();
+updateStatButtons();
+updateComboUI();
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
